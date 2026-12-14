@@ -431,6 +431,14 @@ class TestSelectRank(Util):
         assert bm[:] == bm
         assert bm[::-1] == bm
 
+    def test_get_slice_step_larger_than_buffer(self) -> None:
+        # The slice iterator reads 256 values at a time; a step above 256 must skip whole blocks.
+        values = list(range(0, 6300, 3))
+        bm = BitMap(values)
+        for step in (255, 256, 257, 300, 511, 600, 1000):
+            assert list(bm[0:len(values):step]) == values[0:len(values):step]
+            assert list(bm[::-step]) == sorted(values[::-step])
+
     @given(bitmap_cls, hyp_collection, st.booleans())
     def test_simple_rank(
         self,
