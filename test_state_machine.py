@@ -63,6 +63,12 @@ class SetComparison(RuleBasedStateMachine):
         col1.ref |= col2.ref
         col1.check()
 
+    @rule(col1=collections, col2=collections)
+    def union_serialized(self, col1, col2):
+        col1.test.update_serialized(col2.test.serialize())
+        col1.ref |= col2.ref
+        col1.check()
+
     @rule(target=collections, col1=collections, col2=collections)
     def intersection(self, col1, col2):
         return Collection(test=col1.test & col2.test, ref=col1.ref & col2.ref)
@@ -70,6 +76,12 @@ class SetComparison(RuleBasedStateMachine):
     @rule(col1=collections, col2=collections)
     def intersection_inplace(self, col1, col2):
         col1.test &= col2.test
+        col1.ref &= col2.ref
+        col1.check()
+
+    @rule(col1=collections, col2=collections)
+    def intersection_serialized(self, col1, col2):
+        col1.test.intersection_update_serialized(col2.test.serialize())
         col1.ref &= col2.ref
         col1.check()
 
@@ -83,6 +95,12 @@ class SetComparison(RuleBasedStateMachine):
         col1.ref -= col2.ref
         col1.check()
 
+    @rule(col1=collections, col2=collections)
+    def difference_serialized(self, col1, col2):
+        col1.test.difference_update_serialized(col2.test.serialize())
+        col1.ref -= col2.ref
+        col1.check()
+
     @rule(target=collections, col1=collections, col2=collections)
     def symmetric_difference(self, col1, col2):
         return Collection(test=col1.test ^ col2.test, ref=col1.ref ^ col2.ref)
@@ -90,6 +108,12 @@ class SetComparison(RuleBasedStateMachine):
     @rule(col1=collections, col2=collections)
     def symmetric_difference_inplace(self, col1, col2):
         col1.test ^= col2.test
+        col1.ref ^= col2.ref
+        col1.check()
+
+    @rule(col1=collections, col2=collections)
+    def symmetric_difference_serialized(self, col1, col2):
+        col1.test.symmetric_difference_update_serialized(col2.test.serialize())
         col1.ref ^= col2.ref
         col1.check()
 

@@ -1,5 +1,5 @@
 // !!! DO NOT EDIT - THIS IS AN AUTO-GENERATED FILE !!!
-// Created by amalgamation.sh on 2026-12-20T01:43:57Z
+// Created by amalgamation.sh on 2026-12-28T01:58:00Z
 
 /*
  * The CRoaring project is under a dual license (Apache/MIT).
@@ -1214,6 +1214,7 @@ static void binarySearch2(const uint16_t *array, int32_t n, uint16_t target1,
  * and binarySearch2. This approach can be slightly superior to a conventional
  * galloping search in some instances.
  */
+CROARING_ALLOW_UNALIGNED
 int32_t intersect_skewed_uint16(const uint16_t *small, size_t size_s,
                                 const uint16_t *large, size_t size_l,
                                 uint16_t *buffer) {
@@ -1270,6 +1271,7 @@ int32_t intersect_skewed_uint16(const uint16_t *small, size_t size_s,
 }
 
 // TODO: this could be accelerated, possibly, by using binarySearch4 as above.
+CROARING_ALLOW_UNALIGNED
 int32_t intersect_skewed_uint16_cardinality(const uint16_t *small,
                                             size_t size_s,
                                             const uint16_t *large,
@@ -1305,6 +1307,7 @@ int32_t intersect_skewed_uint16_cardinality(const uint16_t *small,
     return (int32_t)pos;
 }
 
+CROARING_ALLOW_UNALIGNED
 bool intersect_skewed_uint16_nonempty(const uint16_t *small, size_t size_s,
                                       const uint16_t *large, size_t size_l) {
     size_t idx_l = 0, idx_s = 0;
@@ -2402,9 +2405,11 @@ static inline __m512i avx512_cx16(__m512i v, __m512i t, __mmask32 hi) {
 static inline __m512i avx512_bitonic_sort32(__m512i v) {
     v = avx512_cx16(v, _mm512_shuffle_i64x2(v, v, 0x4E), 0xFFFF0000u);  // d=16
     v = avx512_cx16(v, _mm512_shuffle_i64x2(v, v, 0xB1), 0xFF00FF00u);  // d=8
-    v = avx512_cx16(v, _mm512_shuffle_epi32(v, 0x4E), 0xF0F0F0F0u);     // d=4
-    v = avx512_cx16(v, _mm512_shuffle_epi32(v, 0xB1), 0xCCCCCCCCu);     // d=2
-    v = avx512_cx16(v, _mm512_rol_epi32(v, 16), 0xAAAAAAAAu);           // d=1
+    v = avx512_cx16(v, _mm512_shuffle_epi32(v, (_MM_PERM_ENUM)0x4E),
+                    0xF0F0F0F0u);  // d=4
+    v = avx512_cx16(v, _mm512_shuffle_epi32(v, (_MM_PERM_ENUM)0xB1),
+                    0xCCCCCCCCu);                              // d=2
+    v = avx512_cx16(v, _mm512_rol_epi32(v, 16), 0xAAAAAAAAu);  // d=1
     return v;
 }
 
@@ -5514,7 +5519,7 @@ size_t art_frozen_view(const char *buf, size_t maxbytes, art_t *art) {
 #ifdef __cplusplus
 extern "C" {
 namespace roaring {
-namespace internal {
+namespace api {
 #endif
 
 extern inline void bitset_print(const bitset_t *b);
@@ -6000,7 +6005,7 @@ bool bitset_trim(bitset_t *bitset) {
 #ifdef __cplusplus
 }
 }
-}  // extern "C" { namespace roaring { namespace internal {
+}  // extern "C" { namespace roaring { namespace api {
 #endif
 /* end file src/bitset.c */
 /* begin file src/bitset_util.c */
@@ -6900,6 +6905,7 @@ size_t bitset_extract_setbits(const uint64_t *words, size_t length,
     return outpos;
 }
 
+CROARING_ALLOW_UNALIGNED
 size_t bitset_extract_intersection_setbits_uint16(
     const uint64_t *__restrict__ words1, const uint64_t *__restrict__ words2,
     size_t length, uint16_t *out, uint16_t base) {
@@ -6924,6 +6930,7 @@ size_t bitset_extract_intersection_setbits_uint16(
 // can land up to K - 1 values past the last real one, so it stops while 64
 // slots of slack remain in "out"; the caller finishes with the plain loop.
 #define CROARING_DEFINE_EXTRACT_INTERSECTION_K(K)                             \
+    CROARING_ALLOW_UNALIGNED                                                  \
     static inline size_t extract_intersection_branchless_##K(                 \
         const uint64_t *__restrict__ words1,                                  \
         const uint64_t *__restrict__ words2, size_t length, uint16_t *out,    \
@@ -7210,6 +7217,7 @@ static inline uint64_t _asm_bitset_clear_list(uint64_t *words, uint64_t card,
     return card;
 }
 
+CROARING_ALLOW_UNALIGNED
 static inline uint64_t _scalar_bitset_clear_list(uint64_t *words, uint64_t card,
                                                  const uint16_t *list,
                                                  uint64_t length) {
@@ -7228,6 +7236,7 @@ static inline uint64_t _scalar_bitset_clear_list(uint64_t *words, uint64_t card,
     return card;
 }
 
+CROARING_ALLOW_UNALIGNED
 static inline uint64_t _scalar_bitset_set_list_withcard(uint64_t *words,
                                                         uint64_t card,
                                                         const uint16_t *list,
@@ -7247,6 +7256,7 @@ static inline uint64_t _scalar_bitset_set_list_withcard(uint64_t *words,
     return card;
 }
 
+CROARING_ALLOW_UNALIGNED
 static inline void _scalar_bitset_set_list(uint64_t *words,
                                            const uint16_t *list,
                                            uint64_t length) {
@@ -7272,6 +7282,7 @@ uint64_t bitset_clear_list(uint64_t *words, uint64_t card, const uint16_t *list,
     }
 }
 
+CROARING_ALLOW_UNALIGNED
 uint64_t bitset_set_list_withcard(uint64_t *words, uint64_t card,
                                   const uint16_t *list, uint64_t length) {
     if (croaring_hardware_support() & ROARING_SUPPORTS_AVX2) {
@@ -7281,6 +7292,7 @@ uint64_t bitset_set_list_withcard(uint64_t *words, uint64_t card,
     }
 }
 
+CROARING_ALLOW_UNALIGNED
 void bitset_set_list(uint64_t *words, const uint16_t *list, uint64_t length) {
     if (croaring_hardware_support() & ROARING_SUPPORTS_AVX2) {
         _asm_bitset_set_list(words, list, length);
@@ -7289,6 +7301,7 @@ void bitset_set_list(uint64_t *words, const uint16_t *list, uint64_t length) {
     }
 }
 #else
+CROARING_ALLOW_UNALIGNED
 uint64_t bitset_clear_list(uint64_t *words, uint64_t card, const uint16_t *list,
                            uint64_t length) {
     uint64_t offset, load, newload, pos, index;
@@ -7306,6 +7319,7 @@ uint64_t bitset_clear_list(uint64_t *words, uint64_t card, const uint16_t *list,
     return card;
 }
 
+CROARING_ALLOW_UNALIGNED
 uint64_t bitset_set_list_withcard(uint64_t *words, uint64_t card,
                                   const uint16_t *list, uint64_t length) {
     uint64_t offset, load, newload, pos, index;
@@ -7323,6 +7337,7 @@ uint64_t bitset_set_list_withcard(uint64_t *words, uint64_t card,
     return card;
 }
 
+CROARING_ALLOW_UNALIGNED
 void bitset_set_list(uint64_t *words, const uint16_t *list, uint64_t length) {
     uint64_t offset, load, newload, pos, index;
     const uint16_t *end = list + length;
@@ -7342,6 +7357,7 @@ void bitset_set_list(uint64_t *words, const uint16_t *list, uint64_t length) {
 /* flip specified bits */
 /* TODO: consider whether worthwhile to make an asm version */
 
+CROARING_ALLOW_UNALIGNED
 uint64_t bitset_flip_list_withcard(uint64_t *words, uint64_t card,
                                    const uint16_t *list, uint64_t length) {
     uint64_t offset, load, newload, pos, index;
@@ -7568,6 +7584,7 @@ void array_container_grow(array_container_t *container, int32_t min,
 }
 
 /* Copy one container into another. We assume that they are distinct. */
+CROARING_ALLOW_UNALIGNED
 void array_container_copy(const array_container_t *src,
                           array_container_t *dst) {
     const int32_t cardinality = src->cardinality;
@@ -7964,13 +7981,15 @@ bool array_container_validate(const array_container_t *v, const char **reason) {
         *reason = "NULL array pointer";
         return false;
     }
-    uint16_t prev = v->array[0];
+    // No early exit, so that compilers can vectorize the loop.
+    const uint16_t *array = v->array;
+    uint16_t out_of_order = 0;
     for (int i = 1; i < v->cardinality; ++i) {
-        if (v->array[i] <= prev) {
-            *reason = "array elements not strictly increasing";
-            return false;
-        }
-        prev = v->array[i];
+        out_of_order |= (uint16_t)(array[i] <= array[i - 1]);
+    }
+    if (out_of_order) {
+        *reason = "array elements not strictly increasing";
+        return false;
     }
 
     return true;
@@ -8277,6 +8296,7 @@ bitset_container_t *bitset_container_create_uninitialized(void) {
 }
 
 /* Copy one container into another. We assume that they are distinct. */
+CROARING_ALLOW_UNALIGNED
 void bitset_container_copy(const bitset_container_t *source,
                            bitset_container_t *dest) {
     dest->cardinality = source->cardinality;
@@ -8431,7 +8451,8 @@ bool bitset_container_intersect(const bitset_container_t *src_1,
     const uint64_t *__restrict__ words_1 = src_1->words;
     const uint64_t *__restrict__ words_2 = src_2->words;
     for (int i = 0; i < BITSET_CONTAINER_SIZE_IN_WORDS; i++) {
-        if ((words_1[i] & words_2[i]) != 0) return true;
+        const uint64_t w1 = croaring_loadu_u64(words_1 + i);
+        if ((w1 & croaring_loadu_u64(words_2 + i)) != 0) return true;
     }
     return false;
 }
@@ -8503,6 +8524,7 @@ int bitset_container_compute_cardinality(const bitset_container_t *bitset) {
 #else  // CROARING_IS_X64
 
 /* Get the number of bits set (force computation) */
+CROARING_ALLOW_UNALIGNED
 int bitset_container_compute_cardinality(const bitset_container_t *bitset) {
     const uint64_t *words = bitset->words;
     int32_t sum = 0;
@@ -8976,6 +8998,7 @@ SCALAR_BITSET_CONTAINER_FN(andnot, &~, _mm256_andnot_si256, vbicq_u64)
 #elif defined(CROARING_USENEON)
 
 #define CROARING_BITSET_CONTAINER_FN(opname, opsymbol, avx_intrinsic, neon_intrinsic)  \
+CROARING_ALLOW_UNALIGNED                                                      \
 int bitset_container_##opname(const bitset_container_t *src_1,                \
                               const bitset_container_t *src_2,                \
                               bitset_container_t *dst) {                      \
@@ -9012,6 +9035,7 @@ int bitset_container_##opname(const bitset_container_t *src_1,                \
     dst->cardinality = vgetq_lane_u64(n, 0) + vgetq_lane_u64(n, 1);           \
     return dst->cardinality;                                                  \
 }                                                                             \
+CROARING_ALLOW_UNALIGNED                                                      \
 int bitset_container_##opname##_nocard(const bitset_container_t *src_1,       \
                                        const bitset_container_t *src_2,       \
                                              bitset_container_t *dst) {       \
@@ -9031,6 +9055,7 @@ int bitset_container_##opname##_nocard(const bitset_container_t *src_1,       \
     dst->cardinality = BITSET_UNKNOWN_CARDINALITY;                            \
     return dst->cardinality;                                                  \
 }                                                                             \
+CROARING_ALLOW_UNALIGNED                                                      \
 int bitset_container_##opname##_justcard(const bitset_container_t *src_1,     \
                                          const bitset_container_t *src_2) {   \
     const uint64_t * __restrict__ words_1 = src_1->words;                     \
@@ -9064,6 +9089,7 @@ int bitset_container_##opname##_justcard(const bitset_container_t *src_1,     \
 #else
 
 #define CROARING_BITSET_CONTAINER_FN(opname, opsymbol, avx_intrinsic, neon_intrinsic)  \
+CROARING_ALLOW_UNALIGNED                                                  \
 int bitset_container_##opname(const bitset_container_t *src_1,            \
                               const bitset_container_t *src_2,            \
                               bitset_container_t *dst) {                  \
@@ -9082,6 +9108,7 @@ int bitset_container_##opname(const bitset_container_t *src_1,            \
     dst->cardinality = sum;                                               \
     return dst->cardinality;                                              \
 }                                                                         \
+CROARING_ALLOW_UNALIGNED                                                  \
 int bitset_container_##opname##_nocard(const bitset_container_t *src_1,   \
                                        const bitset_container_t *src_2,   \
                                        bitset_container_t *dst) {         \
@@ -9094,6 +9121,7 @@ int bitset_container_##opname##_nocard(const bitset_container_t *src_1,   \
     dst->cardinality = BITSET_UNKNOWN_CARDINALITY;                        \
     return dst->cardinality;                                              \
 }                                                                         \
+CROARING_ALLOW_UNALIGNED                                                  \
 int bitset_container_##opname##_justcard(const bitset_container_t *src_1, \
                               const bitset_container_t *src_2) {          \
     const uint64_t * __restrict__ words_1 = src_1->words;                 \
@@ -9510,7 +9538,8 @@ bool bitset_container_is_subset(const bitset_container_t *container1,
         }
     }
     for(int32_t i = 0; i < BITSET_CONTAINER_SIZE_IN_WORDS; ++i ) {
-		if((container1->words[i] & container2->words[i]) != container1->words[i]) {
+		const uint64_t w = croaring_loadu_u64(container1->words + i);
+		if((w & croaring_loadu_u64(container2->words + i)) != w) {
 			return false;
 		}
 	}
@@ -9593,7 +9622,7 @@ bool bitset_container_select(const bitset_container_t *container,
 CROARING_ALLOW_UNALIGNED
 uint16_t bitset_container_minimum(const bitset_container_t *container) {
   for (int32_t i = 0; i < BITSET_CONTAINER_SIZE_IN_WORDS; ++i ) {
-    uint64_t w = container->words[i];
+    uint64_t w = croaring_loadu_u64(container->words + i);
     if (w != 0) {
       int r = roaring_trailing_zeroes(w);
       return r + i * 64;
@@ -9606,7 +9635,7 @@ uint16_t bitset_container_minimum(const bitset_container_t *container) {
 CROARING_ALLOW_UNALIGNED
 uint16_t bitset_container_maximum(const bitset_container_t *container) {
   for (int32_t i = BITSET_CONTAINER_SIZE_IN_WORDS - 1; i >= 0; --i ) {
-    uint64_t w = container->words[i];
+    uint64_t w = croaring_loadu_u64(container->words + i);
     if (w != 0) {
       int r = roaring_leading_zeroes(w);
       return i * 64 + 63  - r;
@@ -9686,7 +9715,7 @@ int bitset_container_index_equalorlarger(const bitset_container_t *container, ui
   while(word == 0) {
     k++;
     if(k == BITSET_CONTAINER_SIZE_IN_WORDS) return -1;
-    word = container->words[k];
+    word = croaring_loadu_u64(container->words + k);
   }
   return k * 64 + roaring_trailing_zeroes(word);
 }
@@ -10007,7 +10036,7 @@ roaring_container_iterator_t container_init_iterator(const container_t *c,
             const bitset_container_t *bc = const_CAST_bitset(c);
             uint32_t wordindex = 0;
             uint64_t word;
-            while ((word = bc->words[wordindex]) == 0) {
+            while ((word = croaring_loadu_u64(bc->words + wordindex)) == 0) {
                 wordindex++;
             }
             // word is non-zero
@@ -10047,7 +10076,7 @@ roaring_container_iterator_t container_init_iterator_last(const container_t *c,
             const bitset_container_t *bc = const_CAST_bitset(c);
             uint32_t wordindex = BITSET_CONTAINER_SIZE_IN_WORDS - 1;
             uint64_t word;
-            while ((word = bc->words[wordindex]) == 0) {
+            while ((word = croaring_loadu_u64(bc->words + wordindex)) == 0) {
                 wordindex--;
             }
             // word is non-zero
@@ -10082,6 +10111,7 @@ roaring_container_iterator_t container_init_iterator_last(const container_t *c,
     }
 }
 
+CROARING_ALLOW_UNALIGNED
 bool container_iterator_lower_bound(const container_t *c, uint8_t typecode,
                                     roaring_container_iterator_t *it,
                                     uint16_t *value_out, uint16_t val) {
@@ -10147,7 +10177,7 @@ bool container_iterator_read_into_uint32(const container_t *c, uint8_t typecode,
                 while (word == 0 &&
                        wordindex + 1 < BITSET_CONTAINER_SIZE_IN_WORDS) {
                     wordindex++;
-                    word = bc->words[wordindex];
+                    word = croaring_loadu_u64(bc->words + wordindex);
                 }
             } while (word != 0 && *consumed < count);
 
@@ -10239,7 +10269,7 @@ bool container_iterator_read_into_uint64(const container_t *c, uint8_t typecode,
                 while (word == 0 &&
                        wordindex + 1 < BITSET_CONTAINER_SIZE_IN_WORDS) {
                     wordindex++;
-                    word = bc->words[wordindex];
+                    word = croaring_loadu_u64(bc->words + wordindex);
                 }
             } while (word != 0 && *consumed < count);
 
@@ -10329,7 +10359,7 @@ bool container_iterator_read_backward_into_uint32(
                 // Skip unset bits.
                 while (word == 0 && wordindex > 0) {
                     wordindex--;
-                    word = bc->words[wordindex];
+                    word = croaring_loadu_u64(bc->words + wordindex);
                 }
             } while (word != 0 && *consumed < count);
 
@@ -10421,7 +10451,7 @@ bool container_iterator_read_backward_into_uint64(
                 // Skip unset bits.
                 while (word == 0 && wordindex > 0) {
                     wordindex--;
-                    word = bc->words[wordindex];
+                    word = croaring_loadu_u64(bc->words + wordindex);
                 }
             } while (word != 0 && *consumed < count);
 
@@ -10579,6 +10609,7 @@ bool container_iterator_skip(const container_t *c, uint8_t typecode,
     return has_value;
 }
 
+CROARING_ALLOW_UNALIGNED
 bool container_iterator_skip_backward(const container_t *c, uint8_t typecode,
                                       roaring_container_iterator_t *it,
                                       uint32_t skip_count,
@@ -10682,6 +10713,7 @@ bool container_iterator_skip_backward(const container_t *c, uint8_t typecode,
     return has_value;
 }
 
+CROARING_ALLOW_UNALIGNED
 uint16_t container_iterator_find_run_end(const container_t *c, uint8_t typecode,
                                          roaring_container_iterator_t *it,
                                          uint16_t *value, bool *has_more) {
@@ -10703,7 +10735,8 @@ uint16_t container_iterator_find_run_end(const container_t *c, uint8_t typecode,
             const array_container_t *ac = const_CAST_array(c);
             uint16_t v = *value;
             while (it->index + 1 < ac->cardinality &&
-                   ac->array[it->index + 1] == (uint16_t)(v + 1)) {
+                   croaring_loadu_u16(ac->array + it->index + 1) ==
+                       (uint16_t)(v + 1)) {
                 it->index++;
                 v++;
             }
@@ -10729,7 +10762,7 @@ uint16_t container_iterator_find_run_end(const container_t *c, uint8_t typecode,
             while (word == 0 &&
                    wordindex + 1 < BITSET_CONTAINER_SIZE_IN_WORDS) {
                 wordindex++;
-                word = ~bc->words[wordindex];
+                word = ~croaring_loadu_u64(bc->words + wordindex);
             }
             if (word != 0) {
                 run_end = (uint16_t)(wordindex * 64 +
@@ -10746,7 +10779,7 @@ uint16_t container_iterator_find_run_end(const container_t *c, uint8_t typecode,
                 while (word == 0 &&
                        wordindex + 1 < BITSET_CONTAINER_SIZE_IN_WORDS) {
                     wordindex++;
-                    word = bc->words[wordindex];
+                    word = croaring_loadu_u64(bc->words + wordindex);
                 }
                 if (word != 0) {
                     *has_more = true;
@@ -10765,6 +10798,7 @@ uint16_t container_iterator_find_run_end(const container_t *c, uint8_t typecode,
     }
 }
 
+CROARING_ALLOW_UNALIGNED
 uint16_t container_iterator_find_run_start(const container_t *c,
                                            uint8_t typecode,
                                            roaring_container_iterator_t *it,
@@ -10786,7 +10820,8 @@ uint16_t container_iterator_find_run_start(const container_t *c,
             const array_container_t *ac = const_CAST_array(c);
             uint16_t v = *value;
             while (it->index > 0 &&
-                   ac->array[it->index - 1] == (uint16_t)(v - 1)) {
+                   croaring_loadu_u16(ac->array + it->index - 1) ==
+                       (uint16_t)(v - 1)) {
                 it->index--;
                 v--;
             }
@@ -10810,7 +10845,7 @@ uint16_t container_iterator_find_run_start(const container_t *c,
             uint64_t word =
                 ~bc->words[wordindex] & (UINT64_MAX >> (63 - (pos % 64)));
             while (word == 0 && --wordindex >= 0) {
-                word = ~bc->words[wordindex];
+                word = ~croaring_loadu_u64(bc->words + wordindex);
             }
             uint16_t run_start;
             if (word != 0) {
@@ -10827,7 +10862,7 @@ uint16_t container_iterator_find_run_start(const container_t *c,
                 word = bc->words[wordindex] &
                        (UINT64_MAX >> (63 - (prev_pos % 64)));
                 while (word == 0 && --wordindex >= 0) {
-                    word = bc->words[wordindex];
+                    word = croaring_loadu_u64(bc->words + wordindex);
                 }
                 if (word != 0) {
                     *has_more = true;
@@ -10893,6 +10928,7 @@ bitset_container_t *bitset_container_from_run(const run_container_t *arr) {
     return answer;
 }
 
+CROARING_ALLOW_UNALIGNED
 array_container_t *array_container_from_run(const run_container_t *arr) {
     array_container_t *answer =
         array_container_create_given_capacity(run_container_cardinality(arr));
@@ -10911,6 +10947,9 @@ array_container_t *array_container_from_run(const run_container_t *arr) {
 array_container_t *array_container_from_bitset(const bitset_container_t *bits) {
     array_container_t *result =
         array_container_create_given_capacity(bits->cardinality);
+    if (result == NULL) {
+        return NULL;
+    }
     result->cardinality = bits->cardinality;
 #if CROARING_IS_X64
 #if CROARING_COMPILER_SUPPORTS_AVX512
@@ -11247,6 +11286,7 @@ namespace internal {
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst, a valid array container that could be the same as dst.*/
+CROARING_ALLOW_UNALIGNED
 void array_bitset_container_andnot(const array_container_t *src_1,
                                    const bitset_container_t *src_2,
                                    array_container_t *dst) {
@@ -11401,6 +11441,7 @@ bool run_bitset_container_iandnot(run_container_t *src_1,
  * result true) or an array container.
  */
 
+CROARING_ALLOW_UNALIGNED
 bool bitset_run_container_andnot(const bitset_container_t *src_1,
                                  const run_container_t *src_2,
                                  container_t **dst) {
@@ -11431,6 +11472,7 @@ bool bitset_run_container_andnot(const bitset_container_t *src_1,
  * cases, the caller is responsible for deallocating dst.
  * Returns true iff dst is a bitset  */
 
+CROARING_ALLOW_UNALIGNED
 bool bitset_run_container_iandnot(bitset_container_t *src_1,
                                   const run_container_t *src_2,
                                   container_t **dst) {
@@ -11459,6 +11501,7 @@ bool bitset_run_container_iandnot(bitset_container_t *src_1,
  * to avoid advanceUntil?
  */
 
+CROARING_ALLOW_UNALIGNED
 static int run_array_array_subtract(const run_container_t *rc,
                                     const array_container_t *a_in,
                                     array_container_t *a_out) {
@@ -11503,6 +11546,7 @@ static int run_array_array_subtract(const run_container_t *rc,
  * can become any type of container.
  */
 
+CROARING_ALLOW_UNALIGNED
 int run_array_container_andnot(const run_container_t *src_1,
                                const array_container_t *src_2,
                                container_t **dst) {
@@ -11607,6 +11651,7 @@ int run_array_container_iandnot(run_container_t *src_1,
 
 /* dst must be a valid array container, allowed to be src_1 */
 
+CROARING_ALLOW_UNALIGNED
 void array_run_container_andnot(const array_container_t *src_1,
                                 const run_container_t *src_2,
                                 array_container_t *dst) {
@@ -11854,6 +11899,7 @@ namespace internal {
 
 /* Compute the intersection of src_1 and src_2 and write the result to
  * dst.  */
+CROARING_ALLOW_UNALIGNED
 void array_bitset_container_intersection(const array_container_t *src_1,
                                          const bitset_container_t *src_2,
                                          array_container_t *dst) {
@@ -11911,6 +11957,7 @@ bool array_bitset_container_intersect(const array_container_t *src_1,
 /* Compute the intersection of src_1 and src_2 and write the result to
  * dst. It is allowed for dst to be equal to src_1. We assume that dst is a
  * valid container. */
+CROARING_ALLOW_UNALIGNED
 void array_run_container_intersection(const array_container_t *src_1,
                                       const run_container_t *src_2,
                                       array_container_t *dst) {
@@ -11955,6 +12002,7 @@ void array_run_container_intersection(const array_container_t *src_1,
  * *dst. If the result is true then the result is a bitset_container_t
  * otherwise is a array_container_t. If *dst ==  src_2, an in-place processing
  * is attempted.*/
+CROARING_ALLOW_UNALIGNED
 bool run_bitset_container_intersection(const run_container_t *src_1,
                                        const bitset_container_t *src_2,
                                        container_t **dst) {
@@ -12765,7 +12813,7 @@ bool bitset_container_is_subset_run(const bitset_container_t* container1,
         // terminated iterating on the run containers, check that rest of bitset
         // is empty
         for (; i_bitset < BITSET_CONTAINER_SIZE_IN_WORDS; i_bitset++) {
-            if (container1->words[i_bitset] != 0) {
+            if (croaring_loadu_u64(container1->words + i_bitset) != 0) {
                 return false;
             }
         }
@@ -12816,6 +12864,7 @@ void array_bitset_container_lazy_union(const array_container_t *src_1,
     dst->cardinality = BITSET_UNKNOWN_CARDINALITY;
 }
 
+CROARING_ALLOW_UNALIGNED
 void run_bitset_container_union(const run_container_t *src_1,
                                 const bitset_container_t *src_2,
                                 bitset_container_t *dst) {
@@ -12841,6 +12890,7 @@ void run_bitset_container_lazy_union(const run_container_t *src_1,
 }
 
 // why do we leave the result as a run container??
+CROARING_ALLOW_UNALIGNED
 void array_run_container_union(const array_container_t *src_1,
                                const run_container_t *src_2,
                                run_container_t *dst) {
@@ -12885,6 +12935,7 @@ void array_run_container_union(const array_container_t *src_1,
     }
 }
 
+CROARING_ALLOW_UNALIGNED
 void array_run_container_inplace_union(const array_container_t *src_1,
                                        run_container_t *src_2) {
     if (run_container_is_full(src_2)) {
@@ -13207,6 +13258,7 @@ void array_bitset_container_lazy_xor(const array_container_t *src_1,
  * result true) or an array container.
  */
 
+CROARING_ALLOW_UNALIGNED
 bool run_bitset_container_xor(const run_container_t *src_1,
                               const bitset_container_t *src_2,
                               container_t **dst) {
@@ -13291,6 +13343,7 @@ int array_run_container_xor(const array_container_t *src_1,
  * smaller.
  */
 
+CROARING_ALLOW_UNALIGNED
 void array_run_container_lazy_xor(const array_container_t *src_1,
                                   const run_container_t *src_2,
                                   run_container_t *dst) {
@@ -13567,7 +13620,6 @@ extern inline bool run_container_nonzero_cardinality(const run_container_t *rc);
 extern inline int32_t run_container_serialized_size_in_bytes(int32_t num_runs);
 extern inline run_container_t *run_container_create_range(uint32_t start,
                                                           uint32_t stop);
-extern inline int run_container_cardinality(const run_container_t *run);
 
 bool run_container_add(run_container_t *run, uint16_t pos) {
     int32_t index = interleavedBinarySearch(run->runs, run->n_runs, pos);
@@ -13751,6 +13803,7 @@ void run_container_grow(run_container_t *run, int32_t min, bool copy) {
 }
 
 /* copy one container into another */
+CROARING_ALLOW_UNALIGNED
 void run_container_copy(const run_container_t *src, run_container_t *dst) {
     const int32_t n_runs = src->n_runs;
     if (src->n_runs > dst->capacity) {
@@ -15198,6 +15251,13 @@ void roaring_aligned_free(void* p) { global_memory_hook.aligned_free(p); }
 
 // Include after roaring.h
 
+// These functions are not in a namespace: in C++, declaring them in
+// roaring::api would declare other functions, which are not defined.
+extern inline int roaring_trailing_zeroes(unsigned long long input_num);
+extern inline int roaring_leading_zeroes(unsigned long long input_num);
+extern inline uint16_t croaring_loadu_u16(const void *p);
+extern inline uint64_t croaring_loadu_u64(const void *p);
+
 #ifdef __cplusplus
 using namespace ::roaring::internal;
 
@@ -15210,8 +15270,6 @@ namespace api {
 #define CROARING_SERIALIZATION_CONTAINER 2
 extern inline bool roaring_bitmap_contains(const roaring_bitmap_t *r,
                                            uint32_t val);
-extern inline int roaring_trailing_zeroes(unsigned long long input_num);
-extern inline int roaring_leading_zeroes(unsigned long long input_num);
 extern inline void roaring_bitmap_init_cleared(roaring_bitmap_t *r);
 extern inline bool roaring_bitmap_get_copy_on_write(const roaring_bitmap_t *r);
 extern inline void roaring_bitmap_set_copy_on_write(roaring_bitmap_t *r,
@@ -15285,6 +15343,10 @@ bool roaring_bitmap_init_with_capacity(roaring_bitmap_t *r, uint32_t cap) {
     return ra_init_with_capacity(&r->high_low_container, cap);
 }
 
+// This is the body of the loop of roaring_bitmap_add_many: it is slower when it
+// is not inlined. Its size is close to the limit of clang, which may inline it
+// or not depending on the rest of the source file.
+CROARING_ALWAYS_INLINE
 static inline void add_bulk_impl(roaring_bitmap_t *r,
                                  roaring_bulk_context_t *context,
                                  uint32_t val) {
@@ -15301,16 +15363,6 @@ static inline void add_bulk_impl(roaring_bitmap_t *r,
         // no need to seek the container, it is at hand
         // because we already have the container at hand, we can do the
         // insertion directly, bypassing the roaring_bitmap_add call
-        //
-        // contains_bulk caches a shared wrapper. container_add releases that
-        // wrapper, so unshare it first and keep the container this bitmap owns.
-        if (context->typecode == SHARED_CONTAINER_TYPE) {
-            ra_unshare_container_at_index(&r->high_low_container,
-                                          (uint16_t)context->idx);
-            context->container = ra_get_container_at_index(
-                &r->high_low_container, (uint16_t)context->idx,
-                &context->typecode);
-        }
         uint8_t new_typecode;
         container_t *container2 = container_add(
             context->container, val & 0xFFFF, context->typecode, &new_typecode);
@@ -15352,6 +15404,17 @@ void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
 
 void roaring_bitmap_add_bulk(roaring_bitmap_t *r,
                              roaring_bulk_context_t *context, uint32_t val) {
+    // contains_bulk caches a shared wrapper. container_add releases that
+    // wrapper, so unshare it first and keep the container this bitmap owns.
+    // This is not in add_bulk_impl because roaring_bitmap_add_many never caches
+    // a shared wrapper, and the additional code makes it slower.
+    if (context->container != NULL && context->key == (uint16_t)(val >> 16) &&
+        context->typecode == SHARED_CONTAINER_TYPE) {
+        ra_unshare_container_at_index(&r->high_low_container,
+                                      (uint16_t)context->idx);
+        context->container = ra_get_container_at_index(
+            &r->high_low_container, (uint16_t)context->idx, &context->typecode);
+    }
     add_bulk_impl(r, context, val);
 }
 
@@ -15900,6 +15963,7 @@ void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
     if (n_args == 0 || r->high_low_container.size == 0) {
         return;
     }
+    bool has_empty = false;
     int32_t pos =
         -1;  // position of the container used in the previous iteration
     for (size_t i = 0; i < n_args; i++) {
@@ -15924,13 +15988,27 @@ void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
                                                       pos, key, new_container,
                                                       new_typecode);
             }
+            // Removing the entry now would shift the rest of the directory:
+            // leave the empty container in place and compact at the end.
             if (!container_nonzero_cardinality(new_container, new_typecode)) {
-                container_free(new_container, new_typecode);
-                ra_remove_at_index(&r->high_low_container, pos);
-                pos = -1;
+                has_empty = true;
             }
         }
     }
+    if (!has_empty) return;
+    roaring_array_t *ra = &r->high_low_container;
+    int32_t dst = 0;
+    for (int32_t src = 0; src < ra->size; src++) {
+        container_t *c = ra->containers[src];
+        const uint8_t type = ra->typecodes[src];
+        if (container_nonzero_cardinality(c, type)) {
+            ra_replace_key_and_container_at_index(ra, dst++, ra->keys[src], c,
+                                                  type);
+        } else {
+            container_free(c, type);
+        }
+    }
+    ra->size = dst;
 }
 
 // there should be some SIMD optimizations possible here
@@ -17553,57 +17631,6 @@ bool roaring_bitmap_is_subset(const roaring_bitmap_t *r1,
         return false;
 }
 
-static void inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
-                                   uint16_t lb_start, uint16_t lb_end) {
-    const int i = ra_get_index(x1_arr, hb);
-    uint8_t ctype_in, ctype_out;
-    container_t *flipped_container = NULL;
-    if (i >= 0) {
-        container_t *container_to_flip =
-            ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
-        flipped_container = container_inot_range(
-            container_to_flip, ctype_in, (uint32_t)lb_start,
-            (uint32_t)(lb_end + 1), &ctype_out);
-        // if a new container was created, the old one was already freed
-        if (container_nonzero_cardinality(flipped_container, ctype_out)) {
-            ra_set_container_at_index(x1_arr, i, flipped_container, ctype_out);
-        } else {
-            container_free(flipped_container, ctype_out);
-            ra_remove_at_index(x1_arr, i);
-        }
-
-    } else {
-        flipped_container = container_range_of_ones(
-            (uint32_t)lb_start, (uint32_t)(lb_end + 1), &ctype_out);
-        ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
-                                   ctype_out);
-    }
-}
-
-static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
-    const int i = ra_get_index(x1_arr, hb);
-    uint8_t ctype_in, ctype_out;
-    container_t *flipped_container = NULL;
-    if (i >= 0) {
-        container_t *container_to_flip =
-            ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
-        flipped_container =
-            container_inot(container_to_flip, ctype_in, &ctype_out);
-
-        if (container_nonzero_cardinality(flipped_container, ctype_out)) {
-            ra_set_container_at_index(x1_arr, i, flipped_container, ctype_out);
-        } else {
-            container_free(flipped_container, ctype_out);
-            ra_remove_at_index(x1_arr, i);
-        }
-
-    } else {
-        flipped_container = container_range_of_ones(0U, 0x10000U, &ctype_out);
-        ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
-                                   ctype_out);
-    }
-}
-
 roaring_bitmap_t *roaring_bitmap_flip(const roaring_bitmap_t *x1,
                                       uint64_t range_start,
                                       uint64_t range_end) {
@@ -17685,36 +17712,47 @@ void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *x1,
     if (range_start > range_end) {
         return;  // empty range
     }
+    roaring_array_t *ra = &x1->high_low_container;
+    const uint32_t hb_start = range_start >> 16;
+    const uint32_t hb_end = range_end >> 16;
 
-    uint16_t hb_start = (uint16_t)(range_start >> 16);
-    const uint16_t lb_start = (uint16_t)range_start;
-    uint16_t hb_end = (uint16_t)(range_end >> 16);
-    const uint16_t lb_end = (uint16_t)range_end;
+    // Inserting or removing one key at a time would shift the rest of the
+    // directory each time. Instead, open a gap at dst for all the missing keys
+    // at once, and close what is left of it at the end. Containers are read at
+    // src and written at dst, and dst cannot overtake src.
+    int32_t dst = ra_advance_until(ra, (uint16_t)hb_start, -1);
+    int32_t last = ra_advance_until(ra, (uint16_t)hb_end, dst - 1);
+    if (last < ra->size && ra->keys[last] == hb_end) ++last;
+    const int32_t missing = (int32_t)(hb_end - hb_start + 1) - (last - dst);
+    if (missing > 0) ra_shift_tail(ra, ra->size - dst, missing);
+    int32_t src = dst + missing;
+    last += missing;
 
-    if (hb_start == hb_end) {
-        inplace_flip_container(&x1->high_low_container, hb_start, lb_start,
-                               lb_end);
-    } else {
-        // start and end containers are distinct
-        if (lb_start > 0) {
-            // handle first (partial) container
-            inplace_flip_container(&x1->high_low_container, hb_start, lb_start,
-                                   0xFFFF);
-            ++hb_start;  // for the full containers.  Can't wrap.
+    for (uint32_t hb = hb_start; hb <= hb_end; ++hb) {
+        const uint32_t lb_start = (hb == hb_start) ? (range_start & 0xFFFF) : 0;
+        const uint32_t lb_end =
+            (hb == hb_end) ? (range_end & 0xFFFF) + 1 : 0x10000;
+        uint8_t type;
+        container_t *c;
+        if (src < last && ra->keys[src] == hb) {
+            // if a new container is created, the old one is freed
+            c = (lb_start == 0 && lb_end == 0x10000)
+                    ? container_inot(ra->containers[src], ra->typecodes[src],
+                                     &type)
+                    : container_inot_range(ra->containers[src],
+                                           ra->typecodes[src], lb_start, lb_end,
+                                           &type);
+            ++src;
+            if (!container_nonzero_cardinality(c, type)) {
+                container_free(c, type);
+                continue;
+            }
+        } else {
+            c = container_range_of_ones(lb_start, lb_end, &type);
         }
-
-        if (lb_end != 0xFFFF) --hb_end;
-
-        for (uint32_t hb = hb_start; hb <= hb_end; ++hb) {
-            inplace_fully_flip_container(&x1->high_low_container, (uint16_t)hb);
-        }
-        // handle a partial final container
-        if (lb_end != 0xFFFF) {
-            inplace_flip_container(&x1->high_low_container, hb_end + 1, 0,
-                                   lb_end);
-            ++hb_end;
-        }
+        ra_replace_key_and_container_at_index(ra, dst++, (uint16_t)hb, c, type);
     }
+    if (dst < src) ra_shift_tail(ra, ra->size - src, dst - src);
 }
 
 static void offset_append_with_merge(roaring_array_t *ra, int k, container_t *c,
@@ -18918,6 +18956,186 @@ roaring_bitmap_t *roaring_bitmap_portable_deserialize_frozen(const char *buf) {
 #endif
 }
 
+/**
+ * Validated read-only view of a serialized bitmap (portable format),
+ * for the roaring_bitmap_portable_*_inplace functions. Returns NULL
+ * unless roaring_bitmap_portable_deserialize_safe followed by
+ * roaring_bitmap_internal_validate would succeed. Otherwise, *readbytes
+ * is set to the size of the serialized bitmap.
+ *
+ * The containers point to the buffer if
+ * CROARING_PORTABLE_READABLE_IN_PLACE is set; otherwise, they are copies.
+ * The view must be freed with roaring_bitmap_free.
+ */
+static roaring_bitmap_t *portable_validated_view(const char *buf,
+                                                 size_t maxbytes,
+                                                 size_t *readbytes) {
+    const char *reason;
+#if !CROARING_PORTABLE_READABLE_IN_PLACE
+    // The payloads must be converted, or aligned.
+    roaring_bitmap_t *r =
+        roaring_bitmap_portable_deserialize_safe(buf, maxbytes);
+    if (r != NULL && !roaring_bitmap_internal_validate(r, &reason)) {
+        roaring_bitmap_free(r);
+        return NULL;
+    }
+    *readbytes = roaring_bitmap_portable_deserialize_size(buf, maxbytes);
+    return r;
+#else
+    const char *const start = buf;
+    size_t remaining = maxbytes;
+
+    uint32_t cookie;
+    if (remaining < sizeof(cookie)) return NULL;
+    memcpy(&cookie, buf, sizeof(cookie));
+    buf += sizeof(cookie);
+    remaining -= sizeof(cookie);
+
+    uint32_t size;
+    const uint8_t *run_flags = NULL;
+    if (cookie == SERIAL_COOKIE_NO_RUNCONTAINER) {
+        if (remaining < sizeof(size)) return NULL;
+        memcpy(&size, buf, sizeof(size));
+        buf += sizeof(size);
+        remaining -= sizeof(size);
+        if (size > (1 << 16)) return NULL;
+    } else if ((cookie & 0xFFFF) == SERIAL_COOKIE) {
+        size = (cookie >> 16) + 1;
+        const size_t flags_size = (size + 7) / 8;
+        if (remaining < flags_size) return NULL;
+        run_flags = (const uint8_t *)buf;
+        buf += flags_size;
+        remaining -= flags_size;
+    } else {
+        return NULL;
+    }
+
+    // Keys and cardinalities, followed by the offsets, if any. We do not trust
+    // the offsets: like roaring_bitmap_portable_deserialize_safe, we ignore
+    // them and read the containers one after the other.
+    const char *const headers = buf;
+    size_t headers_size = size * 2 * sizeof(uint16_t);
+    if (run_flags == NULL || size >= NO_OFFSET_THRESHOLD) {
+        headers_size += size * sizeof(uint32_t);
+    }
+    if (remaining < headers_size) return NULL;
+    buf += headers_size;
+    remaining -= headers_size;
+
+    // A single allocation, by decreasing alignment. The size of the buffer
+    // bounds the number of containers, and so the size of the allocation.
+    typedef union {
+        bitset_container_t bitset;
+        array_container_t array;
+        run_container_t run;
+    } any_container_t;
+    char *arena = (char *)roaring_malloc(
+        sizeof(roaring_bitmap_t) +
+        size * (sizeof(any_container_t) + sizeof(container_t *) +
+                sizeof(uint16_t) + sizeof(uint8_t)));
+    if (arena == NULL) return NULL;
+    roaring_bitmap_t *r =
+        (roaring_bitmap_t *)arena_alloc(&arena, sizeof(roaring_bitmap_t));
+    any_container_t *views =
+        (any_container_t *)arena_alloc(&arena, size * sizeof(any_container_t));
+    roaring_array_t *ra = &r->high_low_container;
+    ra->flags = ROARING_FLAG_FROZEN;
+    ra->size = (int32_t)size;
+    ra->allocation_size = (int32_t)size;
+    ra->containers =
+        (container_t **)arena_alloc(&arena, size * sizeof(container_t *));
+    ra->keys = (uint16_t *)arena_alloc(&arena, size * sizeof(uint16_t));
+    ra->typecodes = (uint8_t *)arena_alloc(&arena, size * sizeof(uint8_t));
+
+    int32_t previous_key = -1;
+    for (uint32_t i = 0; i < size; i++) {
+        uint16_t header[2];  // key, cardinality - 1
+        memcpy(header, headers + i * sizeof(header), sizeof(header));
+        if (header[0] <= previous_key) goto invalid;
+        previous_key = header[0];
+        const int32_t cardinality = header[1] + 1;
+
+        any_container_t *c = &views[i];
+        size_t payload;
+        uint8_t type;
+        if (run_flags != NULL && (run_flags[i / 8] & (1 << (i % 8))) != 0) {
+            uint16_t n_runs;
+            if (remaining < sizeof(n_runs)) goto invalid;
+            memcpy(&n_runs, buf, sizeof(n_runs));
+            buf += sizeof(n_runs);
+            remaining -= sizeof(n_runs);
+            type = RUN_CONTAINER_TYPE;
+            payload = n_runs * sizeof(rle16_t);
+            c->run.n_runs = n_runs;
+            c->run.capacity = n_runs;
+            c->run.runs = (rle16_t *)buf;
+        } else if (cardinality > DEFAULT_MAX_SIZE) {
+            type = BITSET_CONTAINER_TYPE;
+            payload = BITSET_CONTAINER_SIZE_IN_WORDS * sizeof(uint64_t);
+            c->bitset.cardinality = cardinality;
+            c->bitset.words = (uint64_t *)buf;
+        } else {
+            type = ARRAY_CONTAINER_TYPE;
+            payload = cardinality * sizeof(uint16_t);
+            c->array.cardinality = cardinality;
+            c->array.capacity = cardinality;
+            c->array.array = (uint16_t *)buf;
+        }
+        if (remaining < payload) goto invalid;
+        buf += payload;
+        remaining -= payload;
+        if (!container_internal_validate((container_t *)c, type, &reason)) {
+            goto invalid;
+        }
+        ra->keys[i] = header[0];
+        ra->typecodes[i] = type;
+        ra->containers[i] = (container_t *)c;
+    }
+    *readbytes = (size_t)(buf - start);
+    return r;
+
+invalid:
+    roaring_free(r);
+    return NULL;
+#endif
+}
+
+static size_t portable_inplace(roaring_bitmap_t *r, const char *buf,
+                               size_t maxbytes,
+                               void (*op)(roaring_bitmap_t *,
+                                          const roaring_bitmap_t *)) {
+    size_t readbytes;
+    roaring_bitmap_t *view = portable_validated_view(buf, maxbytes, &readbytes);
+    if (view == NULL) return 0;
+    // If r is empty, op may replace its copy-on-write flag by the one of view.
+    const bool cow = is_cow(r);
+    op(r, view);
+    roaring_bitmap_set_copy_on_write(r, cow);
+    roaring_bitmap_free(view);
+    return readbytes;
+}
+
+size_t roaring_bitmap_portable_or_inplace(roaring_bitmap_t *r, const char *buf,
+                                          size_t maxbytes) {
+    return portable_inplace(r, buf, maxbytes, roaring_bitmap_or_inplace);
+}
+
+size_t roaring_bitmap_portable_and_inplace(roaring_bitmap_t *r, const char *buf,
+                                           size_t maxbytes) {
+    return portable_inplace(r, buf, maxbytes, roaring_bitmap_and_inplace);
+}
+
+size_t roaring_bitmap_portable_andnot_inplace(roaring_bitmap_t *r,
+                                              const char *buf,
+                                              size_t maxbytes) {
+    return portable_inplace(r, buf, maxbytes, roaring_bitmap_andnot_inplace);
+}
+
+size_t roaring_bitmap_portable_xor_inplace(roaring_bitmap_t *r, const char *buf,
+                                           size_t maxbytes) {
+    return portable_inplace(r, buf, maxbytes, roaring_bitmap_xor_inplace);
+}
+
 void roaring_bitmap_word_range_to_bitset(const roaring_bitmap_t *r,
                                          uint32_t first_word, uint32_t n_words,
                                          uint64_t *words) {
@@ -19026,6 +19244,79 @@ bool roaring_bitmap_to_bitset(const roaring_bitmap_t *r, bitset_t *bitset) {
         }
     }
     return true;
+}
+
+// Creates the container holding the values of a non-empty chunk of
+// BITSET_CONTAINER_SIZE_IN_WORDS words. Returns NULL if an allocation fails.
+static container_t *container_from_words(const uint64_t *words,
+                                         int32_t cardinality,
+                                         uint8_t *typecode) {
+    if (cardinality == (1 << 16)) {
+        *typecode = RUN_CONTAINER_TYPE;
+        return run_container_create_range(0, 1 << 16);
+    }
+    if (cardinality <= DEFAULT_MAX_SIZE) {
+        // A read-only view, so that we do not copy the words.
+        bitset_container_t view;
+        view.cardinality = cardinality;
+        view.words = (uint64_t *)words;
+        *typecode = ARRAY_CONTAINER_TYPE;
+        return array_container_from_bitset(&view);
+    }
+    *typecode = BITSET_CONTAINER_TYPE;
+    bitset_container_t *result = bitset_container_create_uninitialized();
+    if (result == NULL) {
+        return NULL;
+    }
+    memcpy(result->words, words,
+           BITSET_CONTAINER_SIZE_IN_WORDS * sizeof(uint64_t));
+    result->cardinality = cardinality;
+    return result;
+}
+
+roaring_bitmap_t *roaring_bitmap_from_bitset(const bitset_t *bitset) {
+    const size_t max_words = (size_t)1 << 26;  // 2^32 / 64
+    size_t n_words = bitset->arraysize;
+    for (; n_words > max_words; n_words--) {
+        if (bitset->array[n_words - 1] != 0) {
+            return NULL;  // the value does not fit in 32 bits
+        }
+    }
+    roaring_bitmap_t *answer = roaring_bitmap_create();
+    if (answer == NULL) {
+        return NULL;
+    }
+    roaring_array_t *ra = &answer->high_low_container;
+    uint64_t last_chunk[BITSET_CONTAINER_SIZE_IN_WORDS];
+    for (size_t pos = 0; pos < n_words; pos += BITSET_CONTAINER_SIZE_IN_WORDS) {
+        const uint64_t *words = bitset->array + pos;
+        if (n_words - pos < BITSET_CONTAINER_SIZE_IN_WORDS) {
+            // The last chunk is incomplete: pad it with zeros.
+            memset(last_chunk, 0, sizeof(last_chunk));
+            memcpy(last_chunk, words, (n_words - pos) * sizeof(uint64_t));
+            words = last_chunk;
+        }
+        bitset_container_t view;
+        view.cardinality = BITSET_UNKNOWN_CARDINALITY;
+        view.words = (uint64_t *)words;
+        const int32_t cardinality = bitset_container_compute_cardinality(&view);
+        if (cardinality == 0) {
+            continue;
+        }
+        uint8_t typecode;
+        // ra_append does not report allocation failures: make room first.
+        container_t *c =
+            extend_array(ra, 1)
+                ? container_from_words(words, cardinality, &typecode)
+                : NULL;
+        if (c == NULL) {
+            roaring_bitmap_free(answer);
+            return NULL;
+        }
+        ra_append(ra, (uint16_t)(pos / BITSET_CONTAINER_SIZE_IN_WORDS), c,
+                  typecode);
+    }
+    return answer;
 }
 
 #ifdef __cplusplus
@@ -22154,12 +22445,12 @@ roaring64_bitmap_t *roaring64_bitmap_frozen_view(const char *buf,
 }
 
 #if !CROARING_IS_BIG_ENDIAN
-// Only used by roaring64_bitmap_portable_deserialize_frozen, which refuses to
-// run on big-endian systems.
+// Only used by portable_view64, which is not available on big-endian systems.
 static bool view_one_portable32(roaring64_bitmap_t *r,
                                 frozen_container_header_t *headers,
                                 uint32_t high32, const char *buf,
-                                size_t maxbytes, size_t *consumed) {
+                                size_t maxbytes, bool validate,
+                                size_t *consumed) {
     *consumed = roaring_bitmap_portable_deserialize_size(buf, maxbytes);
     if (*consumed == 0 || *consumed > maxbytes) {
         return false;
@@ -22220,7 +22511,8 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
         if (remaining < off_bytes) {
             return false;
         }
-        offset_bytes = buf;
+        // roaring64_bitmap_portable_deserialize_safe ignores the offsets.
+        offset_bytes = validate ? NULL : buf;
         buf += off_bytes;
         remaining -= off_bytes;
     }
@@ -22307,6 +22599,10 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
             header->array.array = (uint16_t *)payload;
             c = (container_t *)&header->array;
         }
+        const char *reason;
+        if (validate && !container_internal_validate(c, typecode, &reason)) {
+            return false;
+        }
         set_container_at(r, index, c, typecode);
 
         uint8_t high48[ART_KEY_BYTES];
@@ -22321,21 +22617,24 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
     }
     return true;
 }
-#endif  // !CROARING_IS_BIG_ENDIAN
 
+/**
+ * Read-only view of a serialized bitmap (portable format): the containers
+ * point to the buffer. It must be freed with roaring64_bitmap_free. Returns
+ * NULL in case of failure. Otherwise, *readbytes is set to the size of the
+ * serialized bitmap.
+ *
+ * If validate is true, it succeeds only if
+ * roaring64_bitmap_portable_deserialize_safe followed by
+ * roaring64_bitmap_internal_validate would succeed. There is no need to
+ * validate the ART and the container slots, which are built here.
+ */
 CROARING_ALLOW_UNALIGNED
-roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_frozen(
-    const char *buf, size_t maxbytes) {
+static roaring64_bitmap_t *portable_view64(const char *buf, size_t maxbytes,
+                                           bool validate, size_t *readbytes) {
     if (buf == NULL) {
         return NULL;
     }
-#if CROARING_IS_BIG_ENDIAN
-    // The portable format is little-endian and this function uses the payload
-    // bytes where they sit, so there is no correct view of them here. Refuse
-    // rather than hand back a bitmap that silently reads byte-swapped values.
-    (void)maxbytes;
-    return NULL;
-#else
     size_t remaining = maxbytes;
 
     if (remaining < sizeof(uint64_t)) {
@@ -22406,6 +22705,7 @@ roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_frozen(
     }
     // ART is owned; payloads alias buf.
     r->flags = ROARING_FLAG_FROZEN;
+    art_reserve(&r->art, ncontainers);
 
     previous_high32 = -1;
     for (uint64_t bucket = 0; bucket < buckets; ++bucket) {
@@ -22425,7 +22725,7 @@ roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_frozen(
         previous_high32 = high32;
 
         size_t consumed = 0;
-        if (!view_one_portable32(r, headers, high32, buf, remaining,
+        if (!view_one_portable32(r, headers, high32, buf, remaining, validate,
                                  &consumed)) {
             roaring64_bitmap_free(r);
             return NULL;
@@ -22433,8 +22733,72 @@ roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_frozen(
         buf += consumed;
         remaining -= consumed;
     }
+    *readbytes = maxbytes - remaining;
     return r;
+}
+#endif  // !CROARING_IS_BIG_ENDIAN
+
+roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_frozen(
+    const char *buf, size_t maxbytes) {
+#if CROARING_IS_BIG_ENDIAN
+    // The portable format is little-endian and this function uses the payload
+    // bytes where they sit, so there is no correct view of them here. Refuse
+    // rather than hand back a bitmap that silently reads byte-swapped values.
+    (void)buf;
+    (void)maxbytes;
+    return NULL;
+#else
+    size_t readbytes;
+    return portable_view64(buf, maxbytes, /*validate=*/false, &readbytes);
 #endif
+}
+
+static size_t portable_inplace64(roaring64_bitmap_t *r, const char *buf,
+                                 size_t maxbytes,
+                                 void (*op)(roaring64_bitmap_t *,
+                                            const roaring64_bitmap_t *)) {
+#if !CROARING_PORTABLE_READABLE_IN_PLACE
+    // The payloads must be converted, or aligned.
+    roaring64_bitmap_t *view =
+        roaring64_bitmap_portable_deserialize_safe(buf, maxbytes);
+    if (view == NULL) return 0;
+    if (!roaring64_bitmap_internal_validate(view, NULL)) {
+        roaring64_bitmap_free(view);
+        return 0;
+    }
+    const size_t readbytes =
+        roaring64_bitmap_portable_deserialize_size(buf, maxbytes);
+#else
+    size_t readbytes;
+    roaring64_bitmap_t *view =
+        portable_view64(buf, maxbytes, /*validate=*/true, &readbytes);
+    if (view == NULL) return 0;
+#endif
+    op(r, view);
+    roaring64_bitmap_free(view);
+    return readbytes;
+}
+
+size_t roaring64_bitmap_portable_or_inplace(roaring64_bitmap_t *r,
+                                            const char *buf, size_t maxbytes) {
+    return portable_inplace64(r, buf, maxbytes, roaring64_bitmap_or_inplace);
+}
+
+size_t roaring64_bitmap_portable_and_inplace(roaring64_bitmap_t *r,
+                                             const char *buf, size_t maxbytes) {
+    return portable_inplace64(r, buf, maxbytes, roaring64_bitmap_and_inplace);
+}
+
+size_t roaring64_bitmap_portable_andnot_inplace(roaring64_bitmap_t *r,
+                                                const char *buf,
+                                                size_t maxbytes) {
+    return portable_inplace64(r, buf, maxbytes,
+                              roaring64_bitmap_andnot_inplace);
+}
+
+size_t roaring64_bitmap_portable_xor_inplace(roaring64_bitmap_t *r,
+                                             const char *buf, size_t maxbytes) {
+    return portable_inplace64(r, buf, maxbytes, roaring64_bitmap_xor_inplace);
 }
 
 bool roaring64_bitmap_iterate(const roaring64_bitmap_t *r,
@@ -22650,7 +23014,7 @@ bool roaring64_iterator_advance(roaring64_iterator_t *it) {
             if (++wi >= BITSET_CONTAINER_SIZE_IN_WORDS) {
                 return roaring64_iterator_next_leaf(it);
             }
-            word = it->fast_words[wi];
+            word = croaring_loadu_u64(it->fast_words + wi);
             it->fast_wordindex = wi;
         }
         uint32_t index = wi * 64 + (uint32_t)roaring_trailing_zeroes(word);

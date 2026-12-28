@@ -2,6 +2,7 @@ import array
 from typing import overload, TypedDict
 from collections.abc import Iterable, Iterator
 
+from _typeshed import ReadableBuffer
 from typing_extensions import Self
 
 __version__: str
@@ -238,6 +239,18 @@ class BitMap(AbstractBitMap):
     def symmetric_difference_update(self, other: AbstractBitMap) -> None:
         ...
 
+    def update_serialized(self, buff: ReadableBuffer) -> int:
+        ...
+
+    def intersection_update_serialized(self, buff: ReadableBuffer) -> int:
+        ...
+
+    def difference_update_serialized(self, buff: ReadableBuffer) -> int:
+        ...
+
+    def symmetric_difference_update_serialized(self, buff: ReadableBuffer) -> int:
+        ...
+
     def overwrite(self, other: AbstractBitMap) -> None:
         ...
 
@@ -456,6 +469,18 @@ class BitMap64(AbstractBitMap64):
         ...
 
     def symmetric_difference_update(self, other: AbstractBitMap64) -> None:
+        ...
+
+    def update_serialized(self, buff: ReadableBuffer) -> int:
+        ...
+
+    def intersection_update_serialized(self, buff: ReadableBuffer) -> int:
+        ...
+
+    def difference_update_serialized(self, buff: ReadableBuffer) -> int:
+        ...
+
+    def symmetric_difference_update_serialized(self, buff: ReadableBuffer) -> int:
         ...
 
     def overwrite(self, other: AbstractBitMap64) -> None:
