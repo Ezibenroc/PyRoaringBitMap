@@ -960,6 +960,150 @@ class TestSerialization(Util):
             bitmap = cls.deserialize(bitmap_bytes)
 
 
+class TestSerializedOperations(Util):
+
+    # name of the in-place method, equivalent operator, equivalent set operator
+    operations = [
+        ('update_serialized', operator.ior, operator.or_),
+        ('intersection_update_serialized', operator.iand, operator.and_),
+        ('difference_update_serialized', operator.isub, operator.sub),
+        ('symmetric_difference_update_serialized', operator.ixor, operator.xor),
+    ]
+
+    # Several containers of each type, some with the same key and some with a different one. The last containers are
+    # above 2**32 with 64 bits.
+    offsets = [i * 2**16 for i in range(4)] + ([] if is_32_bits else [2**40, 2**40 + 2**16, 2**63])
+    collections: dict[str, set[int]] = {
+        'empty': set(),
+        'single': {42},
+        'arrays': {o + i for o in offsets[::2] for i in range(0, 2**16, 100)},
+        'bitsets': {o + i for o in offsets[1:] for i in range(0, 2**16, 3)},
+        'runs': {o + i for o in offsets[:-1] for i in range(2**16) if i % 5000 < 4000},
+        'full': {o + i for o in offsets[2:4] for i in range(2**16)},
+        'disjoint keys': {o + 10 * 2**16 + i for o in offsets for i in range(0, 2**16, 50)},
+        'mixed': set(range(10)) | set(range(2**16, 2**17, 2)) | set(range(2**17 + 5, 2**18)),
+    }
+
+    def check_operations(self, values1: Iterable[int], bm1: AbstractBitMap, bm2: AbstractBitMap) -> None:
+        """Compare the operations with the ones on deserialized bitmaps, at even and odd addresses."""
+        buff = bm2.serialize()
+        set1, set2 = set(values1), set(bm2)
+        other = BitMap(BitMap.deserialize(buff).to_array(), copy_on_write=bm1.copy_on_write)
+        with memoryview(b'x' + buff + b'trailing bytes') as mv:
+            for method, bitmap_op, set_op in self.operations:
+                expected = bitmap_op(BitMap(bm1), other)
+                for source in (buff, bytearray(buff), mv[1:], mv[1:1 + len(buff)]):
+                    result = BitMap(bm1, optimize=False)
+                    assert getattr(result, method)(source) == len(buff)
+                    assert result.copy_on_write == bm1.copy_on_write
+                    assert set(result) == set_op(set1, set2)
+                    assert result == expected
+        assert set(bm1) == set1
+        assert bm2.serialize() == buff
+
+    @pytest.mark.parametrize('name1', collections)
+    @pytest.mark.parametrize('name2', collections)
+    @pytest.mark.parametrize('optimize', [False, True])
+    def test_containers(self, name1: str, name2: str, optimize: bool) -> None:
+        values1, values2 = self.collections[name1], self.collections[name2]
+        self.check_operations(values1, BitMap(values1, optimize=optimize), BitMap(values2, optimize=optimize))
+
+    @given(hyp_collection, bitmap_cls, hyp_collection, st.booleans(), st.booleans())
+    def test_random(
+        self,
+        values1: HypCollection,
+        cls2: type[EitherBitMap],
+        values2: HypCollection,
+        optimize1: bool,
+        optimize2: bool,
+    ) -> None:
+        self.check_operations(values1, BitMap(values1, optimize=optimize1), cls2(values2, optimize=optimize2))
+
+    @pytest.mark.skipif(not is_32_bits, reason="copy_on_write is not implemented for 64 bits")
+    def test_copy_on_write(self) -> None:
+        for values1 in self.collections.values():
+            bm1 = BitMap(values1, copy_on_write=True)
+            for values2 in self.collections.values():
+                self.check_operations(values1, bm1, BitMap(values2))
+
+    def test_concatenated_bitmaps(self) -> None:
+        """The returned value allows to read consecutive bitmaps."""
+        combined = b''.join(BitMap(values).serialize() for values in self.collections.values())
+        bm = BitMap()
+        start = 0
+        with memoryview(combined) as mv:
+            while start < len(mv):
+                start += bm.update_serialized(mv[start:])
+        assert start == len(combined)
+        assert set(bm) == set().union(*self.collections.values())
+
+    def test_own_serialization(self) -> None:
+        for values in self.collections.values():
+            self.check_operations(values, BitMap(values), BitMap(values))
+
+    def test_buffer_is_not_kept(self) -> None:
+        for values in self.collections.values():
+            buff = bytearray(BitMap(values).serialize())
+            bm = BitMap()
+            bm.update_serialized(buff)
+            buff[:] = bytes(len(buff))
+            buff.clear()  # would raise a BufferError if the buffer was still exported
+            assert set(bm) == values
+
+    def check_invalid(self, buff: bytes | bytearray) -> None:
+        for bm in (BitMap(), BitMap(range(0, 200000, 3))):
+            before = bm.serialize()
+            for method, _, _ in self.operations:
+                with pytest.raises(ValueError, match='Could not deserialize bitmap'):
+                    getattr(bm, method)(buff)
+                assert bm.serialize() == before
+
+    def test_impossible_deserialization(self) -> None:
+        self.check_invalid(b'')
+        self.check_invalid(base64.b64decode('aGVsbG8gd29ybGQ='))
+
+    def test_invalid_deserialization(self) -> None:
+        wrong_input = base64.b64decode('aGVsbG8gd29ybGQ=')
+        buff = BitMap(range(0, 1000000, 3)).serialize()
+        self.check_invalid(buff[:42] + wrong_input + buff[42:])
+        # The last container is the only invalid one
+        buff = BitMap([1, 2, 2**16 + 1, 2**16 + 2]).serialize()
+        self.check_invalid(buff[:-2] + b'\x01\x00')
+
+    def test_truncated(self) -> None:
+        buff = BitMap(self.collections['mixed']).serialize()
+        for size in list(range(0, 100)) + list(range(100, len(buff), 997)) + [len(buff) - 1]:
+            self.check_invalid(buff[:size])
+
+    @given(st.data())
+    def test_corrupted(self, data: st.DataObject) -> None:
+        """The accepted inputs are the ones accepted by deserialize."""
+        values = data.draw(st.sampled_from([v for v in self.collections.values() if v]))
+        buff = bytearray(BitMap(values).serialize())
+        position = data.draw(st.integers(0, min(len(buff) - 1, 200)) | st.integers(0, len(buff) - 1))
+        buff[position] = data.draw(st.integers(0, 255))
+        try:
+            other = BitMap.deserialize(bytes(buff))
+        except ValueError:
+            self.check_invalid(buff)
+        else:
+            for method, bitmap_op, _ in self.operations:
+                bm = BitMap(range(0, 200000, 3))
+                expected = bitmap_op(BitMap(bm), other)
+                getattr(bm, method)(buff)
+                assert bm == expected
+
+    @pytest.mark.parametrize('method', [op[0] for op in operations])
+    def test_wrong_type(self, method: str) -> None:
+        bm = BitMap([1, 2, 3])
+        for wrong_input in (None, 'hello', 42, [1, 2, 3], BitMap([1])):
+            with pytest.raises(TypeError):
+                getattr(bm, method)(wrong_input)
+        with pytest.raises(BufferError):  # not contiguous
+            getattr(bm, method)(memoryview(bm.serialize())[::-1])
+        assert bm == BitMap([1, 2, 3])
+
+
 class TestStatistics(Util):
 
     @given(bitmap_cls, hyp_collection, st.booleans())
@@ -1235,6 +1379,8 @@ class TestFrozen:
             frozen.update(number, number + 10)  # type: ignore[attr-defined]
         with pytest.raises(AttributeError):
             frozen.overwrite(other)  # type: ignore[attr-defined]
+        for method, _, _ in TestSerializedOperations.operations:
+            assert not hasattr(frozen, method)
         assert frozen == copy
 
     @given(hyp_collection, hyp_collection)

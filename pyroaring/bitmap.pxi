@@ -174,6 +174,78 @@ cdef class BitMap(AbstractBitMap):
         """
         self.__ixor__(other)
         
+    cdef size_t serialized_iop(self, const unsigned char[::1] buff, (size_t)func(croaring.roaring_bitmap_t*, const char*, size_t) noexcept) except 0:
+        cdef size_t nb_bytes = 0
+        if buff.shape[0] > 0:
+            nb_bytes = func(self._c_bitmap, <const char*>&buff[0], buff.shape[0])
+        if nb_bytes == 0:
+            raise ValueError("Could not deserialize bitmap")
+        return nb_bytes
+
+    def update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Add to the bitmap all the elements of a serialized bitmap (see BitMap.serialize).
+
+        This is equivalent to self |= BitMap.deserialize(buff), but the serialized bitmap is read directly from the
+        buffer, without creating a temporary bitmap. The buffer can be any contiguous bytes-like object (e.g. bytes,
+        memoryview or mmap). It must not be modified by another thread or process during the call.
+
+        Return the number of bytes read. The buffer may be longer than the serialized bitmap, the remaining bytes are
+        ignored. If the buffer does not start with a valid bitmap, raise a ValueError and leave the bitmap unchanged.
+
+        >>> bm = BitMap([3, 12])
+        >>> bm.update_serialized(BitMap([8, 12, 55]).serialize())
+        22
+        >>> bm
+        BitMap([3, 8, 12, 55])
+        """
+        return self.serialized_iop(buff, croaring.roaring_bitmap_portable_or_inplace)
+
+    def intersection_update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Remove from the bitmap all the elements that are not in a serialized bitmap.
+
+        This is equivalent to self &= BitMap.deserialize(buff), without creating a temporary bitmap.
+        See BitMap.update_serialized for the accepted buffers, the returned value and the errors.
+
+        >>> bm = BitMap([3, 12])
+        >>> bm.intersection_update_serialized(BitMap([8, 12, 55]).serialize())
+        22
+        >>> bm
+        BitMap([12])
+        """
+        return self.serialized_iop(buff, croaring.roaring_bitmap_portable_and_inplace)
+
+    def difference_update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Remove from the bitmap all the elements of a serialized bitmap.
+
+        This is equivalent to self -= BitMap.deserialize(buff), without creating a temporary bitmap.
+        See BitMap.update_serialized for the accepted buffers, the returned value and the errors.
+
+        >>> bm = BitMap([3, 12])
+        >>> bm.difference_update_serialized(BitMap([8, 12, 55]).serialize())
+        22
+        >>> bm
+        BitMap([3])
+        """
+        return self.serialized_iop(buff, croaring.roaring_bitmap_portable_andnot_inplace)
+
+    def symmetric_difference_update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Update the bitmap with the symmetric difference of itself and a serialized bitmap.
+
+        This is equivalent to self ^= BitMap.deserialize(buff), without creating a temporary bitmap.
+        See BitMap.update_serialized for the accepted buffers, the returned value and the errors.
+
+        >>> bm = BitMap([3, 12])
+        >>> bm.symmetric_difference_update_serialized(BitMap([8, 12, 55]).serialize())
+        22
+        >>> bm
+        BitMap([3, 8, 55])
+        """
+        return self.serialized_iop(buff, croaring.roaring_bitmap_portable_xor_inplace)
+
     def overwrite(self, AbstractBitMap other):
         """
         Clear the bitmap and overwrite it with another.
@@ -440,6 +512,78 @@ cdef class BitMap64(AbstractBitMap64):
 
         """
         self.__ixor__(other)
+
+    cdef size_t serialized_iop(self, const unsigned char[::1] buff, (size_t)func(croaring.roaring64_bitmap_t*, const char*, size_t) noexcept) except 0:
+        cdef size_t nb_bytes = 0
+        if buff.shape[0] > 0:
+            nb_bytes = func(self._c_bitmap, <const char*>&buff[0], buff.shape[0])
+        if nb_bytes == 0:
+            raise ValueError("Could not deserialize bitmap")
+        return nb_bytes
+
+    def update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Add to the bitmap all the elements of a serialized bitmap (see BitMap64.serialize).
+
+        This is equivalent to self |= BitMap64.deserialize(buff), but the serialized bitmap is read directly from the
+        buffer, without creating a temporary bitmap. The buffer can be any contiguous bytes-like object (e.g. bytes,
+        memoryview or mmap). It must not be modified by another thread or process during the call.
+
+        Return the number of bytes read. The buffer may be longer than the serialized bitmap, the remaining bytes are
+        ignored. If the buffer does not start with a valid bitmap, raise a ValueError and leave the bitmap unchanged.
+
+        >>> bm = BitMap64([3, 12])
+        >>> bm.update_serialized(BitMap64([8, 12, 55]).serialize())
+        34
+        >>> bm
+        BitMap64([3, 8, 12, 55])
+        """
+        return self.serialized_iop(buff, croaring.roaring64_bitmap_portable_or_inplace)
+
+    def intersection_update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Remove from the bitmap all the elements that are not in a serialized bitmap.
+
+        This is equivalent to self &= BitMap64.deserialize(buff), without creating a temporary bitmap.
+        See BitMap64.update_serialized for the accepted buffers, the returned value and the errors.
+
+        >>> bm = BitMap64([3, 12])
+        >>> bm.intersection_update_serialized(BitMap64([8, 12, 55]).serialize())
+        34
+        >>> bm
+        BitMap64([12])
+        """
+        return self.serialized_iop(buff, croaring.roaring64_bitmap_portable_and_inplace)
+
+    def difference_update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Remove from the bitmap all the elements of a serialized bitmap.
+
+        This is equivalent to self -= BitMap64.deserialize(buff), without creating a temporary bitmap.
+        See BitMap64.update_serialized for the accepted buffers, the returned value and the errors.
+
+        >>> bm = BitMap64([3, 12])
+        >>> bm.difference_update_serialized(BitMap64([8, 12, 55]).serialize())
+        34
+        >>> bm
+        BitMap64([3])
+        """
+        return self.serialized_iop(buff, croaring.roaring64_bitmap_portable_andnot_inplace)
+
+    def symmetric_difference_update_serialized(self, const unsigned char[::1] buff not None):
+        """
+        Update the bitmap with the symmetric difference of itself and a serialized bitmap.
+
+        This is equivalent to self ^= BitMap64.deserialize(buff), without creating a temporary bitmap.
+        See BitMap64.update_serialized for the accepted buffers, the returned value and the errors.
+
+        >>> bm = BitMap64([3, 12])
+        >>> bm.symmetric_difference_update_serialized(BitMap64([8, 12, 55]).serialize())
+        34
+        >>> bm
+        BitMap64([3, 8, 55])
+        """
+        return self.serialized_iop(buff, croaring.roaring64_bitmap_portable_xor_inplace)
 
     def overwrite(self, AbstractBitMap64 other):
         """
