@@ -1,5 +1,23 @@
 cimport croaring
 from libc.stdint cimport uint32_t, uint64_t, uintptr_t, int64_t
+
+cdef extern from * nogil:
+    """
+    #include <atomic>
+    #include <cstdint>
+    struct _AtomicHashCache {
+        std::atomic<int64_t> v{0};
+        inline int64_t load() const noexcept {
+            return v.load(std::memory_order_relaxed);
+        }
+        inline void store(int64_t x) noexcept {
+            v.store(x, std::memory_order_relaxed);
+        }
+    };
+    """
+    cdef cppclass _AtomicHashCache:
+        int64_t load()
+        void store(int64_t)
 from libcpp cimport bool
 from libcpp.vector cimport vector
 from libc.stdlib cimport free, malloc
@@ -103,7 +121,7 @@ cdef class AbstractBitMap:
     An efficient and light-weight ordered set of 32 bits integers.
     """
     cdef croaring.roaring_bitmap_t* _c_bitmap
-    cdef int64_t _h_val
+    cdef _AtomicHashCache _h_val
 
     def __cinit__(self, values=None, copy_on_write=False, optimize=True, no_init=False):
         if no_init:
@@ -115,7 +133,7 @@ cdef class AbstractBitMap:
             self._c_bitmap = croaring.roaring_bitmap_create()
         elif isinstance(values, AbstractBitMap):
             self._c_bitmap = croaring.roaring_bitmap_copy((<AbstractBitMap?>values)._c_bitmap)
-            self._h_val = (<AbstractBitMap?>values)._h_val
+            self._h_val.store((<AbstractBitMap?>values)._h_val.load())
         elif isinstance(values, range):
             _, (start, stop, step) = values.__reduce__()
             if step < 0:
@@ -144,7 +162,7 @@ cdef class AbstractBitMap:
                 croaring.roaring_bitmap_add_many(self._c_bitmap, size, &buff_vect[0])
         if not isinstance(values, AbstractBitMap):
             croaring.roaring_bitmap_set_copy_on_write(self._c_bitmap, copy_on_write)
-            self._h_val = 0
+            self._h_val.store(0)
         if optimize:
             self.run_optimize()
             self.shrink_to_fit()
@@ -312,9 +330,11 @@ cdef class AbstractBitMap:
         return h_val
 
     def __hash__(self):
-        if self._h_val == 0: 
-            self._h_val = self.compute_hash()
-        return self._h_val
+        cdef int64_t h = self._h_val.load()
+        if h == 0:
+            h = self.compute_hash()
+            self._h_val.store(h)
+        return h
 
     def iter_equal_or_larger(self, uint32_t val):
         """
@@ -446,7 +466,7 @@ cdef class AbstractBitMap:
             return bitmaps[0] - bitmaps[1]
         else:
             result = BitMap(bitmaps[0])
-            result._h_val = 0
+            result._h_val.store(0)
             for bm in bitmaps[1:]:
                 result -= bm
             return bitmaps[0].__class__(result)
@@ -500,7 +520,7 @@ cdef class AbstractBitMap:
             return bitmaps[0] & bitmaps[1]
         else:
             result = BitMap(bitmaps[0])
-            result._h_val = 0
+            result._h_val.store(0)
             for bm in bitmaps[1:]:
                 result &= bm
             return bitmaps[0].__class__(result)
@@ -836,7 +856,7 @@ cdef class AbstractBitMap64:
     An efficient and light-weight ordered set of 64 bits integers.
     """
     cdef croaring.roaring64_bitmap_t* _c_bitmap
-    cdef int64_t _h_val
+    cdef _AtomicHashCache _h_val
 
     def __cinit__(self, values=None, copy_on_write=False, optimize=True, no_init=False):
         if no_init:
@@ -848,7 +868,7 @@ cdef class AbstractBitMap64:
             self._c_bitmap = croaring.roaring64_bitmap_create()
         elif isinstance(values, AbstractBitMap64):
             self._c_bitmap = croaring.roaring64_bitmap_copy((<AbstractBitMap64?>values)._c_bitmap)
-            self._h_val = (<AbstractBitMap64?>values)._h_val
+            self._h_val.store((<AbstractBitMap64?>values)._h_val.load())
         elif isinstance(values, range):
             _, (start, stop, step) = values.__reduce__()
             if step < 0:
@@ -876,7 +896,7 @@ cdef class AbstractBitMap64:
                 buff_vect = values
                 croaring.roaring64_bitmap_add_many(self._c_bitmap, size, &buff_vect[0])
         if not isinstance(values, AbstractBitMap64):
-            self._h_val = 0
+            self._h_val.store(0)
         if optimize:
             self.run_optimize()
             self.shrink_to_fit()
@@ -1038,9 +1058,11 @@ cdef class AbstractBitMap64:
         return h_val
 
     def __hash__(self):
-        if self._h_val == 0:
-            self._h_val = self.compute_hash()
-        return self._h_val
+        cdef int64_t h = self._h_val.load()
+        if h == 0:
+            h = self.compute_hash()
+            self._h_val.store(h)
+        return h
 
     def iter_equal_or_larger(self, uint64_t val):
         """
@@ -1404,7 +1426,7 @@ cdef class AbstractBitMap64:
             return bitmaps[0] - bitmaps[1]
         else:
             result = BitMap64(bitmaps[0])
-            result._h_val = 0
+            result._h_val.store(0)
             for bm in bitmaps[1:]:
                 result -= bm
             return bitmaps[0].__class__(result)
@@ -1455,7 +1477,7 @@ cdef class AbstractBitMap64:
             return bitmaps[0] & bitmaps[1]
         else:
             result = BitMap64(bitmaps[0])
-            result._h_val = 0
+            result._h_val.store(0)
             for bm in bitmaps[1:]:
                 result &= bm
             return bitmaps[0].__class__(result)
